@@ -18,11 +18,26 @@ object Routines {
     val all = listOf(
         Routine(
             "Rodilla (tendón rotuliano)", listOf(
-                Exercise("Calentamiento: caminata suave o bicicleta", "5 min"),
-                Exercise("Sentadilla isométrica en pared", "5 × 30 s", 5, 30, 30),
-                Exercise("Extensión isométrica de rodilla sentado", "5 × 30 s", 5, 30, 30),
-                Exercise("Sentadilla lenta (3 s bajando, 3 s subiendo)", "3 × 12 repeticiones"),
-                Exercise("Estiramiento suave de cuádriceps", "2 × 30 s", 2, 30, 10)
+                Exercise(
+                    "Calentamiento: caminata rápida, subida/bajada suave de escalón o movilidad articular",
+                    "5 min"
+                ),
+                Exercise(
+                    "Sentadilla isométrica en pared con carga (Weighted Wall Sit)",
+                    "4 × 30 s", 4, 30, 45
+                ),
+                Exercise(
+                    "Sentadilla lenta con talones elevados (Heel-Elevated Goblet Squat)",
+                    "3 × 10 repeticiones lentas"
+                ),
+                Exercise(
+                    "Sentadilla búlgara o step-down excéntrico lento",
+                    "3 × 8 por pierna"
+                ),
+                Exercise(
+                    "Cierre: liberación suave de cuádriceps + movilidad de tobillo",
+                    "2 × 30 s", 2, 30, 10
+                )
             )
         ),
         Routine(
