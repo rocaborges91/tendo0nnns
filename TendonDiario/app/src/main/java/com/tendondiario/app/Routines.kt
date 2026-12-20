@@ -12,12 +12,53 @@ data class Exercise(
     val restSec: Int = 0
 )
 
-data class Routine(val zone: String, val exercises: List<Exercise>)
+data class Routine(
+    val name: String,
+    val subtitle: String,
+    val emoji: String,
+    val exercises: List<Exercise>
+)
 
 object Routines {
     val all = listOf(
         Routine(
-            "Rodilla (tendón rotuliano)", listOf(
+            "Hombros", "Manguito rotador / Supraespinoso", "🤸", listOf(
+                Exercise("Movimientos pendulares del brazo", "1 × 60 s", 1, 60, 0),
+                Exercise("Rotación externa isométrica contra la pared", "5 × 30 s", 5, 30, 30),
+                Exercise("Rotación externa con banda elástica", "3 × 12 repeticiones"),
+                Exercise("Retracción de escápulas con banda", "3 × 12 repeticiones"),
+                Exercise("Estiramiento cruzado de hombro", "2 × 30 s", 2, 30, 10)
+            )
+        ),
+        Routine(
+            "Bíceps", "Tendón distal / Cabeza larga", "💪", listOf(
+                Exercise("Calentamiento: movilidad suave de hombro y codo", "5 min"),
+                Exercise("Curl isométrico de bíceps (codo a 90°)", "5 × 30 s", 5, 30, 30),
+                Exercise("Curl lento con peso ligero", "3 × 12 repeticiones"),
+                Exercise("Curl martillo con peso ligero", "3 × 12 repeticiones"),
+                Exercise("Estiramiento suave de bíceps contra la pared", "2 × 30 s", 2, 30, 10)
+            )
+        ),
+        Routine(
+            "Codos", "Epicóndilo medial/lateral", "🦴", listOf(
+                Exercise("Extensión isométrica de muñeca", "5 × 30 s", 5, 30, 30),
+                Exercise("Extensión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
+                Exercise("Flexión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
+                Exercise("Giro de antebrazo con peso ligero", "3 × 12 repeticiones"),
+                Exercise("Estiramiento de antebrazo", "2 × 30 s", 2, 30, 10)
+            )
+        ),
+        Routine(
+            "Antebrazo", "Flexores / Extensores", "✋", listOf(
+                Exercise("Calentamiento: movilidad de muñecas y dedos", "3 min"),
+                Exercise("Apretón de pelota blanda (isométrico)", "4 × 20 s", 4, 20, 20),
+                Exercise("Flexión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
+                Exercise("Extensión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
+                Exercise("Estiramiento de flexores y extensores", "2 × 30 s", 2, 30, 10)
+            )
+        ),
+        Routine(
+            "Rodillas", "Tendón rotuliano / Cuadricipital", "🦵", listOf(
                 Exercise(
                     "Calentamiento: caminata rápida, subida/bajada suave de escalón o movilidad articular",
                     "5 min"
@@ -41,38 +82,17 @@ object Routines {
             )
         ),
         Routine(
-            "Tobillo (tendón de Aquiles)", listOf(
+            "Tobillos", "Tendón de Aquiles", "🦶", listOf(
                 Exercise("Calentamiento: caminata suave", "5 min"),
                 Exercise("Elevación de talones isométrica (mantener arriba)", "5 × 30 s", 5, 30, 30),
                 Exercise("Elevación de talones lenta con ambas piernas", "3 × 15 repeticiones"),
                 Exercise("Descenso lento de talón en escalón", "3 × 12 repeticiones"),
                 Exercise("Estiramiento de gemelo", "2 × 30 s", 2, 30, 10)
             )
-        ),
-        Routine(
-            "Hombro (manguito rotador)", listOf(
-                Exercise("Movimientos pendulares del brazo", "1 × 60 s", 1, 60, 0),
-                Exercise("Rotación externa isométrica contra la pared", "5 × 30 s", 5, 30, 30),
-                Exercise("Rotación externa con banda elástica", "3 × 12 repeticiones"),
-                Exercise("Retracción de escápulas con banda", "3 × 12 repeticiones"),
-                Exercise("Estiramiento cruzado de hombro", "2 × 30 s", 2, 30, 10)
-            )
-        ),
-        Routine(
-            "Codo (epicondilitis)", listOf(
-                Exercise("Extensión isométrica de muñeca", "5 × 30 s", 5, 30, 30),
-                Exercise("Extensión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
-                Exercise("Giro de antebrazo con peso ligero", "3 × 12 repeticiones"),
-                Exercise("Estiramiento de antebrazo", "2 × 30 s", 2, 30, 10)
-            )
-        ),
-        Routine(
-            "Cadera (glúteo medio)", listOf(
-                Exercise("Puente de glúteos isométrico", "5 × 30 s", 5, 30, 30),
-                Exercise("Abducción de cadera acostado", "3 × 12 repeticiones"),
-                Exercise("Caminata lateral con banda elástica", "3 × 10 pasos"),
-                Exercise("Estiramiento de cadera", "2 × 30 s", 2, 30, 10)
-            )
         )
     )
+
+    /** Zona recomendada por defecto. */
+    val defaultMain: Int
+        get() = all.indexOfFirst { it.name == "Rodillas" }.coerceAtLeast(0)
 }

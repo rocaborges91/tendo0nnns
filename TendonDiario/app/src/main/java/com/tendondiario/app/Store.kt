@@ -3,7 +3,7 @@ package com.tendondiario.app
 import android.content.Context
 import java.time.LocalDate
 
-/** Guarda la racha, el historial de días, la zona elegida y la hora del recordatorio. */
+/** Guarda la racha, el historial por zona, la zona principal y la hora del recordatorio. */
 object Store {
     private fun sp(c: Context) = c.getSharedPreferences("rehab", Context.MODE_PRIVATE)
 
@@ -23,7 +23,7 @@ object Store {
 
     fun doneToday(c: Context): Boolean = lastDone(c) == LocalDate.now()
 
-    /** Todos los días en que se completó una sesión. */
+    /** Todos los días en que se completó al menos una sesión. */
     fun allDays(c: Context): Set<LocalDate> {
         val result = HashSet<LocalDate>()
         val stored = sp(c).getStringSet("days", null)
@@ -37,31 +37,62 @@ object Store {
 
     fun totalSessions(c: Context): Int = allDays(c).size
 
-    /** Registra la sesión de hoy. Devuelve false si ya estaba registrada. */
-    fun complete(c: Context): Boolean {
+    private fun zoneLog(c: Context): Set<String> =
+        sp(c).getStringSet("zlog", null) ?: emptySet()
+
+    fun doneZoneToday(c: Context, zone: Int): Boolean =
+        zoneLog(c).contains("${LocalDate.now()}:$zone")
+
+    /** Registra la sesión de una zona hoy. Devuelve false si ya estaba registrada. */
+    fun complete(c: Context, zone: Int): Boolean {
         val today = LocalDate.now()
+        val key = "$today:$zone"
+        val log = HashSet<String>(zoneLog(c))
+        if (log.contains(key)) return false
+        log.add(key)
+
+        val editor = sp(c).edit()
         val last = lastDone(c)
-        if (last == today) return false
-        val newStreak = if (last == today.minusDays(1)) rawStreak(c) + 1 else 1
-        val best = maxOf(sp(c).getInt("best", 0), newStreak)
-
-        val days = HashSet<String>()
-        val stored = sp(c).getStringSet("days", null)
-        if (stored != null) days.addAll(stored)
-        days.add(today.toString())
-
-        sp(c).edit()
-            .putString("last", today.toString())
-            .putInt("streak", newStreak)
-            .putInt("best", best)
-            .putStringSet("days", days)
+        if (last != today) {
+            val newStreak = if (last == today.minusDays(1)) rawStreak(c) + 1 else 1
+            val best = maxOf(sp(c).getInt("best", 0), newStreak)
+            val days = HashSet<String>()
+            val stored = sp(c).getStringSet("days", null)
+            if (stored != null) days.addAll(stored)
+            days.add(today.toString())
+            editor.putString("last", today.toString())
+                .putInt("streak", newStreak)
+                .putInt("best", best)
+                .putStringSet("days", days)
+        }
+        editor.putStringSet("zlog", log)
+            .putInt("lastZone", zone)
+            .putLong("lastTs", System.currentTimeMillis())
             .apply()
         return true
     }
 
-    fun zone(c: Context): Int = sp(c).getInt("zone", 0)
-    fun setZone(c: Context, value: Int) {
-        sp(c).edit().putInt("zone", value).apply()
+    fun lastZone(c: Context): Int = sp(c).getInt("lastZone", -1)
+    fun lastTs(c: Context): Long = sp(c).getLong("lastTs", 0L)
+
+    /** Últimas sesiones (fecha, zona), de la más reciente a la más antigua. */
+    fun recentSessions(c: Context, limit: Int): List<Pair<LocalDate, Int>> {
+        val list = ArrayList<Pair<LocalDate, Int>>()
+        for (entry in zoneLog(c)) {
+            val parts = entry.split(":")
+            if (parts.size == 2) {
+                val zone = parts[1].toIntOrNull()
+                if (zone != null) list.add(Pair(LocalDate.parse(parts[0]), zone))
+            }
+        }
+        return list.sortedByDescending { it.first.toEpochDay() * 100 + it.second }.take(limit)
+    }
+
+    fun mainZone(c: Context): Int =
+        sp(c).getInt("mainZone", Routines.defaultMain).coerceIn(0, Routines.all.size - 1)
+
+    fun setMainZone(c: Context, value: Int) {
+        sp(c).edit().putInt("mainZone", value).apply()
     }
 
     fun hour(c: Context): Int = sp(c).getInt("hour", 19)

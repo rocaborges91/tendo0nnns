@@ -5,23 +5,19 @@ import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -29,20 +25,23 @@ import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private lateinit var streakNum: TextView
-    private lateinit var streakLabel: TextView
-    private lateinit var statusText: TextView
-    private lateinit var bestText: TextView
-    private lateinit var timeText: TextView
+    private lateinit var tabs: List<View>
+    private lateinit var navItems: List<TextView>
+    private var currentTab = 0
+
+    private lateinit var lastChip: TextView
+    private lateinit var streakChip: TextView
+    private lateinit var zoneGrid: GridLayout
+
+    private lateinit var historyStats: TextView
     private lateinit var monthText: TextView
     private lateinit var calendarSummary: TextView
-    private lateinit var btnComplete: Button
-    private lateinit var exerciseList: LinearLayout
     private lateinit var calendarGrid: GridLayout
+    private lateinit var recentList: LinearLayout
     private lateinit var badgeList: LinearLayout
 
-    private val boxes = ArrayList<CheckBox>()
-    private var currentZone = 0
+    private lateinit var timeText: TextView
+
     private var shownMonth: YearMonth = YearMonth.now()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,32 +51,74 @@ class MainActivity : Activity() {
         Reminder.createChannel(this)
         askNotificationPermission()
 
-        streakNum = findViewById(R.id.streakNum)
-        streakLabel = findViewById(R.id.streakLabel)
-        statusText = findViewById(R.id.statusText)
-        bestText = findViewById(R.id.bestText)
-        timeText = findViewById(R.id.timeText)
+        tabs = listOf<View>(
+            findViewById(R.id.tabHome),
+            findViewById(R.id.tabHistory),
+            findViewById(R.id.tabSettings)
+        )
+        navItems = listOf<TextView>(
+            findViewById(R.id.navHome),
+            findViewById(R.id.navHistory),
+            findViewById(R.id.navSettings)
+        )
+        for ((i, item) in navItems.withIndex()) {
+            item.setOnClickListener { showTab(i) }
+        }
+
+        lastChip = findViewById(R.id.lastChip)
+        streakChip = findViewById(R.id.streakChip)
+        zoneGrid = findViewById(R.id.zoneGrid)
+        historyStats = findViewById(R.id.historyStats)
         monthText = findViewById(R.id.monthText)
         calendarSummary = findViewById(R.id.calendarSummary)
-        btnComplete = findViewById(R.id.btnComplete)
-        exerciseList = findViewById(R.id.exerciseList)
         calendarGrid = findViewById(R.id.calendarGrid)
+        recentList = findViewById(R.id.recentList)
         badgeList = findViewById(R.id.badgeList)
-        val btnTime = findViewById<Button>(R.id.btnTime)
-        val btnTest = findViewById<Button>(R.id.btnTest)
-        val btnPrev = findViewById<Button>(R.id.btnPrevMonth)
-        val btnNext = findViewById<Button>(R.id.btnNextMonth)
-        val switchReminder = findViewById<Switch>(R.id.switchReminder)
-        val spinner = findViewById<Spinner>(R.id.zoneSpinner)
+        timeText = findViewById(R.id.timeText)
 
-        // Selector de zona
-        val zoneNames = Routines.all.map { it.zone }
+        findViewById<Button>(R.id.btnTrain).setOnClickListener {
+            openRoutine(Store.mainZone(this))
+        }
+        findViewById<Button>(R.id.btnPrevMonth).setOnClickListener {
+            shownMonth = shownMonth.minusMonths(1)
+            buildCalendar()
+        }
+        findViewById<Button>(R.id.btnNextMonth).setOnClickListener {
+            shownMonth = shownMonth.plusMonths(1)
+            buildCalendar()
+        }
+
+        // Ajustes: recordatorio
+        val switchReminder = findViewById<Switch>(R.id.switchReminder)
+        switchReminder.isChecked = Store.enabled(this)
+        switchReminder.setOnCheckedChangeListener { _, checked ->
+            Store.setEnabled(this, checked)
+            Reminder.schedule(this)
+        }
+        findViewById<Button>(R.id.btnTime).setOnClickListener {
+            TimePickerDialog(
+                this,
+                { _, h, m ->
+                    Store.setTime(this, h, m)
+                    Reminder.schedule(this)
+                    refreshSettings()
+                },
+                Store.hour(this),
+                Store.minute(this),
+                true
+            ).show()
+        }
+        findViewById<Button>(R.id.btnTest).setOnClickListener {
+            Reminder.notifyNow(this)
+        }
+
+        // Ajustes: zona principal
+        val spinner = findViewById<Spinner>(R.id.mainZoneSpinner)
+        val zoneNames = Routines.all.map { it.name }
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, zoneNames)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinner.adapter = adapter
-        currentZone = Store.zone(this).coerceIn(0, Routines.all.size - 1)
-        buildRoutine()
-        spinner.setSelection(currentZone)
+        spinner.setSelection(Store.mainZone(this))
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
                 parent: AdapterView<*>?,
@@ -85,132 +126,147 @@ class MainActivity : Activity() {
                 position: Int,
                 id: Long
             ) {
-                if (position != currentZone) {
-                    currentZone = position
-                    Store.setZone(this@MainActivity, position)
-                    buildRoutine()
+                if (position != Store.mainZone(this@MainActivity)) {
+                    Store.setMainZone(this@MainActivity, position)
+                    buildZoneGrid()
                 }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        btnComplete.setOnClickListener {
-            val before = Achievements.unlocked(Store.bestStreak(this), Store.totalSessions(this))
-                .map { it.title }.toSet()
-            if (Store.complete(this)) {
-                Toast.makeText(this, "¡Sesión registrada! 💪", Toast.LENGTH_SHORT).show()
-                val after = Achievements.unlocked(Store.bestStreak(this), Store.totalSessions(this))
-                for (badge in after) {
-                    if (badge.title !in before) {
-                        Toast.makeText(
-                            this,
-                            "${badge.emoji} Nuevo logro: ${badge.title}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            }
-            StreakWidget.updateAll(this)
-            refresh()
-        }
-
-        btnPrev.setOnClickListener {
-            shownMonth = shownMonth.minusMonths(1)
-            buildCalendar()
-        }
-        btnNext.setOnClickListener {
-            shownMonth = shownMonth.plusMonths(1)
-            buildCalendar()
-        }
-
-        switchReminder.isChecked = Store.enabled(this)
-        switchReminder.setOnCheckedChangeListener { _, checked ->
-            Store.setEnabled(this, checked)
-            Reminder.schedule(this)
-        }
-
-        btnTime.setOnClickListener {
-            TimePickerDialog(
-                this,
-                { _, h, m ->
-                    Store.setTime(this, h, m)
-                    Reminder.schedule(this)
-                    refresh()
-                },
-                Store.hour(this),
-                Store.minute(this),
-                true
-            ).show()
-        }
-
-        btnTest.setOnClickListener {
-            Reminder.notifyNow(this)
-        }
-
         Reminder.schedule(this)
-        refresh()
+        showTab(0)
+        refreshAll()
     }
 
     override fun onResume() {
         super.onResume()
         StreakWidget.updateAll(this)
-        refresh()
+        refreshAll()
     }
 
-    /** Cuando un temporizador termina bien, marca ese ejercicio como hecho. */
     @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == RESULT_OK && requestCode in boxes.indices) {
-            boxes[requestCode].isChecked = true
+    override fun onBackPressed() {
+        if (currentTab != 0) showTab(0) else super.onBackPressed()
+    }
+
+    private fun showTab(index: Int) {
+        currentTab = index
+        for ((i, tab) in tabs.withIndex()) {
+            tab.visibility = if (i == index) View.VISIBLE else View.GONE
+        }
+        for ((i, item) in navItems.withIndex()) {
+            item.setTextColor(getColor(if (i == index) R.color.green_light else R.color.muted))
         }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun openRoutine(zone: Int) {
+        val i = Intent(this, RoutineActivity::class.java)
+        i.putExtra("zone", zone)
+        startActivity(i)
+    }
 
-    private fun buildRoutine() {
-        exerciseList.removeAllViews()
-        boxes.clear()
-        val routine = Routines.all[currentZone]
-        for ((index, ex) in routine.exercises.withIndex()) {
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
+    private fun refreshAll() {
+        refreshHome()
+        buildCalendar()
+        buildRecent()
+        buildBadges()
+        refreshSettings()
+    }
 
-            val cb = CheckBox(this)
-            cb.text = ex.name + "\n" + ex.info
-            cb.textSize = 15f
-            boxes.add(cb)
-            row.addView(
-                cb,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    // ---------------------------------------------------------------- INICIO
+
+    private fun lastSessionText(): String {
+        val zone = Store.lastZone(this)
+        val ts = Store.lastTs(this)
+        if (zone !in Routines.all.indices || ts == 0L) {
+            return "🕒  Aún no has registrado sesiones"
+        }
+        val hours = (System.currentTimeMillis() - ts) / 3_600_000L
+        val ago = when {
+            hours < 1 -> "hace un momento"
+            hours < 48 -> "hace $hours h"
+            else -> "hace ${hours / 24} días"
+        }
+        return "🕒  Última sesión: ${Routines.all[zone].name} ($ago)"
+    }
+
+    private fun refreshHome() {
+        lastChip.text = lastSessionText()
+        val streak = Store.currentStreak(this)
+        val unit = if (streak == 1) "día seguido" else "días seguidos"
+        val today = if (Store.doneToday(this)) "  ·  Hoy: listo ✓" else ""
+        streakChip.text = "🔥  $streak $unit$today"
+        buildZoneGrid()
+    }
+
+    private fun buildZoneGrid() {
+        zoneGrid.removeAllViews()
+        for ((i, routine) in Routines.all.withIndex()) {
+            zoneGrid.addView(zoneCard(i, routine))
+        }
+    }
+
+    private fun zoneCard(index: Int, routine: Routine): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setBackgroundResource(R.drawable.card_bg)
+        box.setPadding(dp(10), dp(16), dp(10), dp(16))
+        box.minimumHeight = dp(150)
+        box.isClickable = true
+
+        val icon = TextView(this)
+        icon.text = routine.emoji
+        icon.textSize = 30f
+        icon.gravity = Gravity.CENTER
+        box.addView(icon)
+
+        val name = TextView(this)
+        name.text = routine.name
+        name.textSize = 17f
+        name.setTextColor(getColor(R.color.text))
+        name.setTypeface(name.typeface, android.graphics.Typeface.BOLD)
+        name.gravity = Gravity.CENTER
+        name.setPadding(0, dp(6), 0, 0)
+        box.addView(name)
+
+        val sub = TextView(this)
+        sub.text = routine.subtitle
+        sub.textSize = 12f
+        sub.setTextColor(getColor(R.color.muted))
+        sub.gravity = Gravity.CENTER
+        box.addView(sub)
+
+        if (index == Store.mainZone(this) && !Store.doneZoneToday(this, index)) {
+            val badge = TextView(this)
+            badge.text = "Recomendado hoy"
+            badge.textSize = 11f
+            badge.setTextColor(getColor(R.color.green_light))
+            badge.setBackgroundResource(R.drawable.badge_bg)
+            badge.setPadding(dp(8), dp(3), dp(8), dp(3))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
             )
-
-            if (ex.workSec > 0) {
-                val b = Button(this)
-                b.text = "⏱"
-                b.minWidth = 0
-                b.minimumWidth = 0
-                b.setTextColor(Color.WHITE)
-                b.backgroundTintList = ColorStateList.valueOf(getColor(R.color.green))
-                b.setOnClickListener { openTimer(index, ex) }
-                row.addView(b, LinearLayout.LayoutParams(dp(56), dp(44)))
-            }
-            exerciseList.addView(row)
+            lp.topMargin = dp(8)
+            box.addView(badge, lp)
         }
+
+        box.setOnClickListener { openRoutine(index) }
+
+        val params = GridLayout.LayoutParams(
+            GridLayout.spec(GridLayout.UNDEFINED, 1f),
+            GridLayout.spec(GridLayout.UNDEFINED, 1f)
+        )
+        params.width = 0
+        params.setMargins(dp(5), dp(5), dp(5), dp(5))
+        box.layoutParams = params
+        return box
     }
 
-    @Suppress("DEPRECATION")
-    private fun openTimer(index: Int, ex: Exercise) {
-        val i = Intent(this, TimerActivity::class.java)
-        i.putExtra("name", ex.name)
-        i.putExtra("info", ex.info)
-        i.putExtra("sets", ex.sets)
-        i.putExtra("work", ex.workSec)
-        i.putExtra("rest", ex.restSec)
-        startActivityForResult(i, index)
-    }
+    // ------------------------------------------------------------- HISTORIAL
 
     private fun calendarCell(text: String): TextView {
         val tv = TextView(this)
@@ -261,7 +317,39 @@ class MainActivity : Activity() {
             }
             calendarGrid.addView(cell)
         }
-        calendarSummary.text = "Sesiones este mes: $doneInMonth"
+        calendarSummary.text = "Días entrenados este mes: $doneInMonth"
+
+        historyStats.text = "🔥 Racha actual: ${Store.currentStreak(this)}     " +
+            "🏆 Mejor racha: ${Store.bestStreak(this)}     " +
+            "📅 Días entrenados: ${Store.totalSessions(this)}"
+    }
+
+    private fun buildRecent() {
+        recentList.removeAllViews()
+        val sessions = Store.recentSessions(this, 8)
+        if (sessions.isEmpty()) {
+            val tv = TextView(this)
+            tv.text = "Aún no hay sesiones registradas."
+            tv.setTextColor(getColor(R.color.muted))
+            tv.textSize = 14f
+            recentList.addView(tv)
+            return
+        }
+        for (s in sessions) {
+            val date = s.first
+            val month = date.month.getDisplayName(TextStyle.SHORT, Locale("es"))
+            val zoneName = if (s.second in Routines.all.indices) {
+                Routines.all[s.second].emoji + "  " + Routines.all[s.second].name
+            } else {
+                "Sesión"
+            }
+            val tv = TextView(this)
+            tv.text = "${date.dayOfMonth} $month   ·   $zoneName"
+            tv.textSize = 15f
+            tv.setTextColor(getColor(R.color.text))
+            tv.setPadding(dp(4), dp(6), dp(4), dp(6))
+            recentList.addView(tv)
+        }
     }
 
     private fun buildBadges() {
@@ -281,28 +369,14 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun refresh() {
-        val streak = Store.currentStreak(this)
-        streakNum.text = streak.toString()
-        streakLabel.text = if (streak == 1) "día seguido" else "días seguidos"
-        bestText.text = "Mejor racha: ${Store.bestStreak(this)}"
+    // ---------------------------------------------------------------- AJUSTES
+
+    private fun refreshSettings() {
         timeText.text = String.format(
             "Hora del recordatorio: %02d:%02d",
             Store.hour(this),
             Store.minute(this)
         )
-
-        if (Store.doneToday(this)) {
-            statusText.text = "Hoy: listo ✓"
-            btnComplete.text = "Sesión de hoy completada ✓"
-            btnComplete.isEnabled = false
-        } else {
-            statusText.text = "Hoy: pendiente"
-            btnComplete.text = "Completar sesión de hoy"
-            btnComplete.isEnabled = true
-        }
-        buildCalendar()
-        buildBadges()
     }
 
     private fun askNotificationPermission() {
