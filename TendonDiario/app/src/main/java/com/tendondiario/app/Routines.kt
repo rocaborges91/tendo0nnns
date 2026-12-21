@@ -22,7 +22,7 @@ data class Routine(
 object Routines {
     val all = listOf(
         Routine(
-            "Hombros", "Manguito rotador / Supraespinoso", "🤸", listOf(
+            "Hombros", "Manguito rotador / Supraespinoso", R.drawable.icono_hombro, listOf(
                 Exercise("Movimientos pendulares del brazo", "1 × 60 s", 1, 60, 0),
                 Exercise("Rotación externa isométrica contra la pared", "5 × 30 s", 5, 30, 30),
                 Exercise("Rotación externa con banda elástica", "3 × 12 repeticiones"),
@@ -31,7 +31,7 @@ object Routines {
             )
         ),
         Routine(
-            "Bíceps", "Tendón distal / Cabeza larga", "💪", listOf(
+            "Bíceps", "Tendón distal / Cabeza larga", R.drawable.icono_bicep, listOf(
                 Exercise("Calentamiento: movilidad suave de hombro y codo", "5 min"),
                 Exercise("Curl isométrico de bíceps (codo a 90°)", "5 × 30 s", 5, 30, 30),
                 Exercise("Curl lento con peso ligero", "3 × 12 repeticiones"),
@@ -40,7 +40,7 @@ object Routines {
             )
         ),
         Routine(
-            "Codos", "Epicóndilo medial/lateral", "🦴", listOf(
+            "Codos", "Epicóndilo medial/lateral", R.drawable.icono_codo, listOf(
                 Exercise("Extensión isométrica de muñeca", "5 × 30 s", 5, 30, 30),
                 Exercise("Extensión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
                 Exercise("Flexión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
@@ -49,7 +49,7 @@ object Routines {
             )
         ),
         Routine(
-            "Antebrazo", "Flexores / Extensores", "✋", listOf(
+            "Antebrazo", "Flexores / Extensores", R.drawable.icono_antebrazo, listOf(
                 Exercise("Calentamiento: movilidad de muñecas y dedos", "3 min"),
                 Exercise("Apretón de pelota blanda (isométrico)", "4 × 20 s", 4, 20, 20),
                 Exercise("Flexión de muñeca lenta con peso ligero", "3 × 15 repeticiones"),
@@ -58,7 +58,7 @@ object Routines {
             )
         ),
         Routine(
-            "Rodillas", "Tendón rotuliano / Cuadricipital", "🦵", listOf(
+            "Rodillas", "Tendón rotuliano / Cuadricipital", R.drawable.icono_rodilla, listOf(
                 Exercise(
                     "Calentamiento: caminata rápida, subida/bajada suave de escalón o movilidad articular",
                     "5 min"
@@ -82,7 +82,7 @@ object Routines {
             )
         ),
         Routine(
-            "Tobillos", "Tendón de Aquiles", "🦶", listOf(
+            "Tobillos", "Tendón de Aquiles", R.drawable.icono_tobillo, listOf(
                 Exercise("Calentamiento: caminata suave", "5 min"),
                 Exercise("Elevación de talones isométrica (mantener arriba)", "5 × 30 s", 5, 30, 30),
                 Exercise("Elevación de talones lenta con ambas piernas", "3 × 15 repeticiones"),
