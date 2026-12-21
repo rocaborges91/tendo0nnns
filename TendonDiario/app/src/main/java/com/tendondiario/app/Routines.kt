@@ -15,7 +15,7 @@ data class Exercise(
 data class Routine(
     val name: String,
     val subtitle: String,
-    val emoji: String,
+    val emoji: Int,
     val exercises: List<Exercise>
 )
 
